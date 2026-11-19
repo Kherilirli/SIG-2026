@@ -1,0 +1,548 @@
+
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Peta Gempa Bumi Indonesia</title>
+
+    <!-- Leaflet CSS -->
+    <link
+        rel="stylesheet"
+        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    >
+
+    <!-- Leaflet JavaScript -->
+    <script
+        src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js">
+    </script>
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f3f4f6;
+        }
+
+        /* HEADER */
+        header {
+            background: #07558b;
+            color: white;
+            padding: 15px 20px;
+        }
+
+        header h2 {
+            margin: 0;
+            font-size: 23px;
+        }
+
+        header p {
+            margin: 5px 0 0;
+            font-size: 13px;
+        }
+
+        /* DASHBOARD */
+        .dashboard {
+            display: flex;
+            height: calc(100vh - 76px);
+            min-height: 500px;
+        }
+
+        /* SIDEBAR DAFTAR GEMPA */
+        .sidebar {
+            width: 38%;
+            max-width: 450px;
+            background: white;
+            overflow-y: auto;
+            border-right: 1px solid #ddd;
+        }
+
+        .gempa-item {
+            display: flex;
+            gap: 12px;
+            padding: 13px;
+            border-bottom: 1px solid #e5e5e5;
+            cursor: pointer;
+            transition: background .2s;
+        }
+
+        .gempa-item:hover {
+            background: #eff6ff;
+        }
+
+        .mag {
+            min-width: 62px;
+            height: 31px;
+            padding: 6px;
+            color: white;
+            font-weight: bold;
+            font-size: 14px;
+            text-align: center;
+            border-radius: 5px;
+        }
+
+        /* Warna berdasarkan magnitude */
+        .mag-orange {
+            background-color: #f59e0b;
+        }
+
+        .mag-green {
+            background-color: #16a34a;
+        }
+
+        .mag-red {
+            background-color: #dc2626;
+        }
+
+        .info {
+            flex: 1;
+        }
+
+        .info strong {
+            font-size: 15px;
+            line-height: 1.4;
+        }
+
+        .info p {
+            margin: 5px 0 0;
+            font-size: 12px;
+            color: #555;
+        }
+
+        /* AREA PETA */
+        .map-container {
+            flex: 1;
+            position: relative;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* TOMBOL MUAT ULANG */
+        .refresh {
+            position: absolute;
+            z-index: 1000;
+            top: 12px;
+            right: 15px;
+            border: none;
+            padding: 10px 15px;
+            background: #07558b;
+            color: white;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .refresh:hover {
+            background: #063e69;
+        }
+
+        /* LEGENDA */
+        .legend {
+            background: white;
+            padding: 12px;
+            border-radius: 7px;
+            box-shadow: 0 1px 6px #999;
+            line-height: 24px;
+            font-size: 12px;
+        }
+
+        .legend i {
+            display: inline-block;
+            width: 11px;
+            height: 11px;
+            border-radius: 50%;
+            margin-right: 6px;
+        }
+
+        .legend small {
+            display: block;
+            color: #555;
+        }
+
+        /* PESAN ERROR */
+        .error {
+            padding: 15px;
+            color: #b91c1c;
+            background: #fee2e2;
+        }
+
+        /* RESPONSIVE */
+        @media(max-width: 768px) {
+
+            .dashboard {
+                flex-direction: column;
+                height: auto;
+            }
+
+            .sidebar {
+                width: 100%;
+                max-width: none;
+                height: 350px;
+            }
+
+            .map-container {
+                height: 550px;
+            }
+
+            header h2 {
+                font-size: 18px;
+            }
+
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+    <!-- HEADER -->
+    <header>
+
+        <h2>
+            {{ jumlah_gempa }} Gempa Terkini (M 5.0+)
+        </h2>
+
+        <p>
+            {{ jumlah_gempa }} gempa M 5.0+ terakhir
+            · diperbarui {{ waktu_update }}
+        </p>
+
+    </header>
+
+
+    <div class="dashboard">
+
+        <!-- DAFTAR GEMPA -->
+        <div class="sidebar">
+
+            {% if error %}
+
+                <div class="error">
+                    Gagal mengambil data BMKG: {{ error }}
+                </div>
+
+            {% endif %}
+
+
+            {% for item in gempa %}
+
+                <div
+                    class="gempa-item"
+                    data-lat="{{ item.latitude }}"
+                    data-lon="{{ item.longitude }}"
+                    data-index="{{ forloop.counter0 }}"
+                >
+
+                    <!-- MAGNITUDE -->
+                    <div
+                        class="mag"
+                        style="background-color: {{ item.warna }};"
+                    >
+                        {{ item.magnitude }}
+                    </div>
+
+
+                    <!-- INFORMASI GEMPA -->
+                    <div class="info">
+
+                        <strong>
+                            {{ item.wilayah }}
+                        </strong>
+
+                        <p>
+                            {{ forloop.counter }}.
+                            {{ item.tanggal }}
+                            {{ item.jam }}
+                            · {{ item.kedalaman }} km
+                            ({{ item.kategori }})
+                        </p>
+
+                    </div>
+
+                </div>
+
+            {% empty %}
+
+                {% if not error %}
+
+                    <p style="padding:15px">
+                        Tidak ada data gempa.
+                    </p>
+
+                {% endif %}
+
+            {% endfor %}
+
+        </div>
+
+
+        <!-- AREA PETA -->
+        <div class="map-container">
+
+            <button
+                class="refresh"
+                onclick="location.reload()"
+            >
+
+                Muat ulang
+
+            </button>
+
+            <div id="map"></div>
+
+        </div>
+
+    </div>
+
+
+    <!-- DATA JSON DARI DJANGO -->
+    {{ gempa|json_script:"data-gempa" }}
+
+
+    <script>
+
+        // 1. Membaca data JSON dari Django
+        const dataGempa = JSON.parse(
+            document.getElementById("data-gempa").textContent
+        );
+
+
+        // 2. Membuat peta Indonesia
+        const map = L.map("map", {
+
+            minZoom: 4,
+            maxZoom: 12
+
+        }).fitBounds([
+
+            [-11.5, 94.5],
+            [6.5, 141.5]
+
+        ]);
+
+
+        // 3. Basemap OpenStreetMap
+        L.tileLayer(
+
+            "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+
+            {
+
+                maxZoom: 19,
+
+                attribution:
+                    "&copy; OpenStreetMap contributors"
+
+            }
+
+        ).addTo(map);
+
+
+        // 4. Menyimpan marker gempa
+        const markers = [];
+
+
+        // 5. Membuat marker untuk setiap gempa
+        dataGempa.forEach((item, index) => {
+
+            // Ukuran marker berdasarkan magnitude
+            const radius = Math.max(
+                6,
+                item.magnitude * 2
+            );
+
+
+            // Membuat marker lingkaran
+            const marker = L.circleMarker(
+
+                [
+                    item.latitude,
+                    item.longitude
+                ],
+
+                {
+
+                    radius: radius,
+
+                    fillColor: item.warna,
+
+                    color: "#ffffff",
+
+                    weight: 1.5,
+
+                    opacity: 1,
+
+                    fillOpacity: 0.9
+
+                }
+
+            ).addTo(map);
+
+
+            // Membuat informasi popup
+            marker.bindPopup(`
+
+                <b>Gempa Bumi ${item.magnitude} SR</b>
+
+                <hr>
+
+                <b>Wilayah:</b>
+                ${item.wilayah}
+                <br>
+
+                <b>Tanggal:</b>
+                ${item.tanggal}
+                <br>
+
+                <b>Jam:</b>
+                ${item.jam}
+                <br>
+
+                <b>Kedalaman:</b>
+                ${item.kedalaman} km
+                <br>
+
+                <b>Lintang:</b>
+                ${item.lintang}
+                <br>
+
+                <b>Bujur:</b>
+                ${item.bujur}
+                <br>
+
+                <b>Potensi:</b>
+                ${item.potensi}
+                <br>
+
+                <b>Kategori:</b>
+                ${item.kategori}
+
+            `);
+
+
+            // Menyimpan marker ke dalam array
+            markers.push(marker);
+
+        });
+
+
+        // 6. Event klik pada daftar gempa
+        document.querySelectorAll(".gempa-item").forEach(
+
+            item => {
+
+                item.addEventListener("click", function() {
+
+                    const lat = parseFloat(
+                        this.dataset.lat
+                    );
+
+                    const lon = parseFloat(
+                        this.dataset.lon
+                    );
+
+                    const index = parseInt(
+                        this.dataset.index
+                    );
+
+
+                    fokusGempa(lat, lon, index);
+
+                });
+
+            }
+
+        );
+
+
+        // 7. Fungsi fokus ke lokasi gempa
+        function fokusGempa(lat, lon, index) {
+
+            map.flyTo(
+
+                [lat, lon],
+
+                7,
+
+                {
+
+                    duration: 1
+
+                }
+
+            );
+
+
+            markers[index].openPopup();
+
+        }
+
+
+        // 8. Membuat legenda kedalaman gempa
+        const legend = L.control({
+
+            position: "bottomright"
+
+        });
+
+
+        legend.onAdd = function() {
+
+            const div = L.DomUtil.create(
+
+                "div",
+
+                "legend"
+
+            );
+
+
+            div.innerHTML = `
+
+                <b>Kedalaman</b>
+                <br>
+
+                <i style="background:#ef4444"></i>
+                Dangkal (&lt; 70 km)
+                <br>
+
+                <i style="background:#f59e0b"></i>
+                Menengah (70–300 km)
+                <br>
+
+                <i style="background:#16a34a"></i>
+                Dalam (&gt; 300 km)
+                <br>
+
+                <small>
+                    Ukuran lingkaran = magnitude
+                </small>
+
+            `;
+
+
+            return div;
+
+        };
+
+
+        // Menampilkan legenda pada peta
+        legend.addTo(map);
+
+
+    </script>
+
+</body>
+
+</html>
